@@ -38,10 +38,11 @@
   let grain = null;
   let startTime = performance.now();
   let debug = false;
-  const ANIM_MODES = ["Living Glow", "Heartbeat Pulse", "Starfall Cascade", "Aurora Wave", "Sparkle Decode", "Celebration Storm"];
+  const ANIM_MODES = ["Living Glow", "Heartbeat Close-Up", "Starfall 3D", "Aurora Pan", "Radiant Showcase", "Celebration Finale"];
   let animMode = 0;
   let lastAutoModeIndex = -1;
   let manualModeOffset = 0;
+  const poseState = { zoom: 1, panX: 0, panY: 0, tiltX: 0, tiltY: 0, clarity: 0.26 };
 
   // Mouse: raw position, a smoothed position that glides after it, and a 0..1
   // "presence" that fades in and out so the effect never pops.
@@ -402,16 +403,58 @@
 
     drawBackdrop(t, motion, dark);
 
+    // Dynamic Animation Director: automatically cycles poses, frame designs & effects every 10s
+    const MODE_DURATION = 10.0;
+    const postRevealT = Math.max(0, t - REVEAL_SECONDS * 0.75);
+    const autoIndex = Math.floor(postRevealT / MODE_DURATION);
+    animMode = (autoIndex + manualModeOffset) % ANIM_MODES.length;
+    const modeLocalT = postRevealT - autoIndex * MODE_DURATION;
+    const modeFade = smooth(0, 0.9, modeLocalT) * (1 - smooth(MODE_DURATION - 0.8, MODE_DURATION, modeLocalT));
+    if (autoIndex !== lastAutoModeIndex) {
+      lastAutoModeIndex = autoIndex;
+      document.body.setAttribute("data-chapter", String(animMode));
+      if (scene && !scene.hidden && !calib) {
+        spawnBalloon();
+        spawnSparkleBurst(window.innerWidth * (0.2 + Math.random() * 0.6), window.innerHeight * 0.35, 18);
+        if (animMode === 5) {
+          spawnConfettiBurst(70);
+          for (let k = 0; k < 4; k++) setTimeout(() => spawnBalloon(), k * 140);
+        }
+      }
+    }
+
+    // Target camera pose & photo clarity for the active automatic chapter
+    const poseTargets = [
+      { zoom: 1.00, panX: 0, panY: 0, tiltX: 0, tiltY: 0, clarity: 0.26 },
+      { zoom: 1.15, panX: 0, panY: -10, tiltX: 1.4, tiltY: -1.2, clarity: 0.32 },
+      { zoom: 1.04, panX: Math.sin(t * 0.5) * 14, panY: 4, tiltX: Math.cos(t * 0.6) * 2.8, tiltY: Math.sin(t * 0.7) * 3.2, clarity: 0.28 },
+      { zoom: 1.09, panX: Math.sin(t * 0.45) * 24, panY: Math.cos(t * 0.35) * 10, tiltX: -1.6, tiltY: Math.sin(t * 0.4) * 2.4, clarity: 0.30 },
+      { zoom: 1.06, panX: 0, panY: -4, tiltX: 0.8, tiltY: 1.4, clarity: 0.50 },
+      { zoom: 0.96, panX: 0, panY: 6, tiltX: Math.sin(t * 0.8) * 1.8, tiltY: Math.cos(t * 0.7) * 2.0, clarity: 0.34 },
+    ];
+    const targetPose = poseTargets[animMode] || poseTargets[0];
+    poseState.zoom += (targetPose.zoom - poseState.zoom) * 0.025;
+    poseState.panX += (targetPose.panX - poseState.panX) * 0.03;
+    poseState.panY += (targetPose.panY - poseState.panY) * 0.03;
+    poseState.tiltX += (targetPose.tiltX - poseState.tiltX) * 0.03;
+    poseState.tiltY += (targetPose.tiltY - poseState.tiltY) * 0.03;
+    poseState.clarity += (targetPose.clarity - poseState.clarity) * 0.03;
+
+    if (portraitFrame && !reduceMotion && scene && !scene.hidden && !mouse.active) {
+      portraitFrame.style.transform = `rotateY(${poseState.tiltY.toFixed(2)}deg) rotateX(${poseState.tiltX.toFixed(2)}deg)`;
+    }
+
     // Camera: starts close on the eyes and pulls back during the reveal,
-    // then keeps a slow drift and gentle push-in.
+    // then glides smoothly between automatic poses.
     const face = settings.face || { x: 0.5, y: 0.35 };
     const eyeY = eyes.length ? eyes[0].cy / rows : face.y;
     const intro = easeOut(t / (REVEAL_SECONDS + 1.6));
     const fx = offsetX + face.x * cols * cellW;
     const fy = offsetY + (eyeY + (face.y - eyeY) * intro) * rows * cellH;
     const zoom = (1 + (1 - intro) * 0.9 * motion) *
-                 (1 + motion * 0.05 * smooth(REVEAL_SECONDS, REVEAL_SECONDS + 5, t) * (0.5 - 0.5 * Math.cos(t * 0.14)));
-    const driftX = Math.sin(t * 0.21) * 8 * motion, driftY = Math.cos(t * 0.17) * 5 * motion;
+                 (1 + motion * (poseState.zoom - 1) * smooth(REVEAL_SECONDS * 0.8, REVEAL_SECONDS + 2, t));
+    const driftX = (Math.sin(t * 0.25) * 8 + poseState.panX) * motion;
+    const driftY = (Math.cos(t * 0.2) * 5 + poseState.panY) * motion;
     const breathe = Math.sin(t * 1.25) * motion;  // ~12 breaths a minute
     ctx.save();
     ctx.translate(fx + driftX, fy + driftY);
@@ -451,7 +494,7 @@
 
     // Subtle photo under-layer so facial features & details look super clear behind the ASCII art.
     if (image) {
-      const clarityAlpha = (dark ? 0.26 : 0.20) * smooth(0.4, 2.8, t);
+      const clarityAlpha = (dark ? poseState.clarity : poseState.clarity * 0.82) * smooth(0.4, 2.8, t);
       if (clarityAlpha > 0.01) {
         ctx.save();
         ctx.globalAlpha = clarityAlpha;
@@ -462,23 +505,6 @@
 
     let lastStyle = "";
     const glowing = [];   // characters to re-draw with a light overlay
-
-    // Dynamic Animation Director: cycles smoothly through 6 distinct effects every ~4.2s
-    const MODE_DURATION = 4.2;
-    const postRevealT = Math.max(0, t - REVEAL_SECONDS * 0.75);
-    const autoIndex = Math.floor(postRevealT / MODE_DURATION);
-    animMode = (autoIndex + manualModeOffset) % ANIM_MODES.length;
-    const modeLocalT = postRevealT - autoIndex * MODE_DURATION;
-    const modeFade = smooth(0, 0.7, modeLocalT) * (1 - smooth(MODE_DURATION - 0.6, MODE_DURATION, modeLocalT));
-    if (autoIndex !== lastAutoModeIndex) {
-      lastAutoModeIndex = autoIndex;
-      if (animMode === 5 && scene && !scene.hidden && !calib) {
-        spawnConfettiBurst(45);
-        spawnBalloon();
-        spawnBalloon();
-        spawnSparkleBurst(window.innerWidth * (0.25 + Math.random() * 0.5), window.innerHeight * 0.35, 20);
-      }
-    }
 
     for (const cell of cells) {
       // Reveal: characters scramble, then settle into place.

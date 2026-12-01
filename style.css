@@ -737,3 +737,40 @@ body[data-theme="paper"] #portrait-frame {
   0% { background-position: 0% 50%; }
   100% { background-position: 220% 50%; }
 }
+
+/* ---------- Automatic Chapter Frame Designs (every ~10s) ---------- */
+#portrait-frame,
+.corner,
+.ambient-bg {
+  transition: border-color 1.4s ease, box-shadow 1.4s ease, background 1.4s ease, transform 0.35s ease-out;
+}
+
+body[data-chapter="1"] #portrait-frame {
+  border-color: rgba(255, 115, 160, 0.55);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.7), 0 0 68px rgba(255, 90, 150, 0.28);
+}
+body[data-chapter="1"] .corner { border-color: #ff8fb1; }
+
+body[data-chapter="2"] #portrait-frame {
+  border-color: rgba(155, 200, 255, 0.52);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.7), 0 0 68px rgba(130, 185, 255, 0.25);
+}
+body[data-chapter="2"] .corner { border-color: #b8d8ff; }
+
+body[data-chapter="3"] #portrait-frame {
+  border-color: rgba(190, 155, 255, 0.55);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.7), 0 0 68px rgba(175, 120, 255, 0.26);
+}
+body[data-chapter="3"] .corner { border-color: #d8b4ff; }
+
+body[data-chapter="4"] #portrait-frame {
+  border-color: rgba(255, 215, 145, 0.6);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.7), 0 0 72px rgba(255, 195, 100, 0.28);
+}
+body[data-chapter="4"] .corner { border-color: #ffe09e; }
+
+body[data-chapter="5"] #portrait-frame {
+  border-color: rgba(255, 145, 185, 0.65);
+  box-shadow: 0 28px 95px rgba(0, 0, 0, 0.72), 0 0 80px rgba(255, 120, 175, 0.34);
+}
+body[data-chapter="5"] .corner { border-color: #ffd166; }
