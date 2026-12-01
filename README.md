@@ -37,8 +37,8 @@ Plain **HTML + CSS + JavaScript** — no frameworks, no build step, 100% private
 
 1. **Clone or download** this repository:
    ```bash
-   git clone https://github.com/<your-username>/<repo-name>.git
-   cd <repo-name>
+   git clone https://github.com/ramjipatel-tech/animated-ascii-portrait-gift.git
+   cd animated-ascii-portrait-gift
    ```
 2. **Open `index.html`** in any modern browser (Chrome, Edge, Firefox, Safari).
 3. **Upload a photo**, enter **Their Name**, optional **From**, **Your Message**, and pick a **Sound / MP3 / MP4**.
