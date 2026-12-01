@@ -38,6 +38,10 @@
   let grain = null;
   let startTime = performance.now();
   let debug = false;
+  const ANIM_MODES = ["Living Glow", "Heartbeat Pulse", "Starfall Cascade", "Aurora Wave", "Sparkle Decode", "Celebration Storm"];
+  let animMode = 0;
+  let lastAutoModeIndex = -1;
+  let manualModeOffset = 0;
 
   // Mouse: raw position, a smoothed position that glides after it, and a 0..1
   // "presence" that fades in and out so the effect never pops.
@@ -459,6 +463,23 @@
     let lastStyle = "";
     const glowing = [];   // characters to re-draw with a light overlay
 
+    // Dynamic Animation Director: cycles smoothly through 6 distinct effects every ~4.2s
+    const MODE_DURATION = 4.2;
+    const postRevealT = Math.max(0, t - REVEAL_SECONDS * 0.75);
+    const autoIndex = Math.floor(postRevealT / MODE_DURATION);
+    animMode = (autoIndex + manualModeOffset) % ANIM_MODES.length;
+    const modeLocalT = postRevealT - autoIndex * MODE_DURATION;
+    const modeFade = smooth(0, 0.7, modeLocalT) * (1 - smooth(MODE_DURATION - 0.6, MODE_DURATION, modeLocalT));
+    if (autoIndex !== lastAutoModeIndex) {
+      lastAutoModeIndex = autoIndex;
+      if (animMode === 5 && scene && !scene.hidden && !calib) {
+        spawnConfettiBurst(45);
+        spawnBalloon();
+        spawnBalloon();
+        spawnSparkleBurst(window.innerWidth * (0.25 + Math.random() * 0.5), window.innerHeight * 0.35, 20);
+      }
+    }
+
     for (const cell of cells) {
       // Reveal: characters scramble, then settle into place.
       const p = (t - cell.delay) / 0.7;
@@ -540,6 +561,52 @@
 
       // Shimmer: a few random characters twinkle each moment.
       if (p >= 1 && hash(cell.c, cell.r, Math.floor(t * 4)) > 0.996) glow = Math.max(glow, 0.6);
+
+      // Dynamic Animation Modes (keeps changing automatically so it never feels static)
+      if (p >= 1 && modeFade > 0.01 && motion > 0) {
+        if (animMode === 1) {
+          // Heartbeat Pulse: radial warm pulse expanding from face center
+          const fdx = (cell.c - face.x * cols) * CHAR_ASPECT;
+          const fdy = cell.r - face.y * rows;
+          const dist = Math.hypot(fdx, fdy);
+          const beat = Math.sin(dist * 0.28 - t * 5.2);
+          if (beat > 0.45) glow = Math.max(glow, (beat - 0.45) * 1.4 * modeFade);
+          const push = Math.max(0, beat) * 0.9 * modeFade;
+          x += (fdx / (dist || 1)) * push;
+          y += (fdy / (dist || 1)) * push;
+        } else if (animMode === 2) {
+          // Starfall Cascade: glowing stardust streaks falling down columns
+          const colSpeed = 14 + hash(cell.c, 7) * 16;
+          const colOffset = hash(cell.c, 19) * rows;
+          const dropY = (t * colSpeed + colOffset) % (rows + 18);
+          const trail = dropY - cell.r;
+          if (trail > 0 && trail < 10) {
+            glow = Math.max(glow, (1 - trail / 10) * 0.95 * modeFade);
+          }
+        } else if (animMode === 3) {
+          // Aurora Wave: diagonal undulating wave + gentle floating motion
+          const wave = Math.sin(cell.c * 0.14 + cell.r * 0.12 - t * 3.6);
+          x += wave * 1.6 * modeFade;
+          y += Math.cos(cell.c * 0.1 - t * 2.8) * 1.2 * modeFade;
+          if (wave > 0.5) glow = Math.max(glow, (wave - 0.5) * 1.5 * modeFade);
+        } else if (animMode === 4) {
+          // Sparkle Decode: sweeping glints that briefly scramble & sparkle
+          const sweep = ((t * 0.55) % 1.4) - 0.2;
+          const normC = cell.c / Math.max(1, cols);
+          const band = 1 - Math.abs(normC - sweep) / 0.11;
+          if (band > 0) {
+            glow = Math.max(glow, band * 0.9 * modeFade);
+            if (hash(cell.c, cell.r, Math.floor(t * 14)) > 0.55) {
+              ch = SCRAMBLE[Math.floor(t * 24 + cell.seed * 80) % SCRAMBLE.length];
+            }
+          }
+        } else if (animMode === 5) {
+          // Celebration Storm: golden edge & highlight shimmer
+          if (cell.fade < 0.7 || hash(cell.c, cell.r, Math.floor(t * 8)) > 0.97) {
+            glow = Math.max(glow, 0.85 * modeFade);
+          }
+        }
+      }
 
       if (ch === " ") continue;
       if (color + alpha !== lastStyle) {
@@ -1372,6 +1439,7 @@
   }
 
   const btnHearts = document.getElementById("btn-hearts");
+  const btnEffect = document.getElementById("btn-effect");
   const btnSound = document.getElementById("btn-sound");
   const btnAddAudio = document.getElementById("btn-add-audio");
   const btnReplay = document.getElementById("btn-replay");
@@ -1388,7 +1456,15 @@
     applyTheme();
   }
 
+  function nextAnimMode() {
+    manualModeOffset = (manualModeOffset + 1) % ANIM_MODES.length;
+    const nextIdx = (lastAutoModeIndex + manualModeOffset) % ANIM_MODES.length;
+    if (btnEffect) btnEffect.title = `Effect: ${ANIM_MODES[Math.max(0, nextIdx)]} (M)`;
+    if (nextIdx === 5) spawnHeartShower();
+  }
+
   if (btnHearts) btnHearts.addEventListener("click", spawnHeartShower);
+  if (btnEffect) btnEffect.addEventListener("click", nextAnimMode);
   if (btnSound) btnSound.addEventListener("click", toggleAmbientSound);
   if (btnAddAudio && audioPicker) btnAddAudio.addEventListener("click", () => audioPicker.click());
   if (btnReplay) btnReplay.addEventListener("click", () => {
@@ -1478,6 +1554,7 @@
     if (e.target && e.target.matches && e.target.matches("input, textarea")) return;
     const k = e.key.toLowerCase();
     if (k === "t") cycleVibe();
+    if (k === "m") nextAnimMode();
     if (k === "h") spawnHeartShower();
     if (k === "s") saveFramePng();
     if (k === "r") {
