@@ -403,13 +403,13 @@
 
     drawBackdrop(t, motion, dark);
 
-    // Dynamic Animation Director: automatically cycles poses, frame designs & effects every 10s
-    const MODE_DURATION = 10.0;
-    const postRevealT = Math.max(0, t - REVEAL_SECONDS * 0.75);
+    // Dynamic Animation Director: automatically cycles poses, frame designs & effects every ~3.2s
+    const MODE_DURATION = 3.2;
+    const postRevealT = Math.max(0, t - REVEAL_SECONDS * 0.55);
     const autoIndex = Math.floor(postRevealT / MODE_DURATION);
     animMode = (autoIndex + manualModeOffset) % ANIM_MODES.length;
     const modeLocalT = postRevealT - autoIndex * MODE_DURATION;
-    const modeFade = smooth(0, 0.9, modeLocalT) * (1 - smooth(MODE_DURATION - 0.8, MODE_DURATION, modeLocalT));
+    const modeFade = smooth(0, 0.45, modeLocalT) * (1 - smooth(MODE_DURATION - 0.45, MODE_DURATION, modeLocalT));
     if (autoIndex !== lastAutoModeIndex) {
       lastAutoModeIndex = autoIndex;
       document.body.setAttribute("data-chapter", String(animMode));
@@ -433,12 +433,12 @@
       { zoom: 0.96, panX: 0, panY: 6, tiltX: Math.sin(t * 0.8) * 1.8, tiltY: Math.cos(t * 0.7) * 2.0, clarity: 0.34 },
     ];
     const targetPose = poseTargets[animMode] || poseTargets[0];
-    poseState.zoom += (targetPose.zoom - poseState.zoom) * 0.025;
-    poseState.panX += (targetPose.panX - poseState.panX) * 0.03;
-    poseState.panY += (targetPose.panY - poseState.panY) * 0.03;
-    poseState.tiltX += (targetPose.tiltX - poseState.tiltX) * 0.03;
-    poseState.tiltY += (targetPose.tiltY - poseState.tiltY) * 0.03;
-    poseState.clarity += (targetPose.clarity - poseState.clarity) * 0.03;
+    poseState.zoom += (targetPose.zoom - poseState.zoom) * 0.07;
+    poseState.panX += (targetPose.panX - poseState.panX) * 0.08;
+    poseState.panY += (targetPose.panY - poseState.panY) * 0.08;
+    poseState.tiltX += (targetPose.tiltX - poseState.tiltX) * 0.08;
+    poseState.tiltY += (targetPose.tiltY - poseState.tiltY) * 0.08;
+    poseState.clarity += (targetPose.clarity - poseState.clarity) * 0.08;
 
     if (portraitFrame && !reduceMotion && scene && !scene.hidden && !mouse.active) {
       portraitFrame.style.transform = `rotateY(${poseState.tiltY.toFixed(2)}deg) rotateX(${poseState.tiltX.toFixed(2)}deg)`;
