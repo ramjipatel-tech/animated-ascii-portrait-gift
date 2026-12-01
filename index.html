@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Made For You</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-vibe="rose">
+  <!-- Ambient aurora & floating particles -->
+  <div class="ambient-bg" aria-hidden="true"></div>
+  <canvas id="fx-layer" aria-hidden="true"></canvas>
+
+  <!-- Phase 0: Live-code intro that runs before the reveal -->
+  <div id="code-intro" hidden aria-hidden="true">
+    <div class="code-terminal">
+      <div class="terminal-dots">
+        <span></span><span></span><span></span>
+        <span class="terminal-title">for_you.js</span>
+      </div>
+      <pre id="code-stream"></pre>
+      <div class="code-progress"><span id="code-progress-bar"></span></div>
+    </div>
+  </div>
+
+  <!-- Main Heartfelt Scene: Name -> Message -> Framed Portrait -->
+  <main id="scene" hidden>
+    <header id="story-header">
+      <div class="header-eyebrow" id="header-eyebrow">crafted just for you</div>
+      <h2 id="display-name" class="reveal-name"></h2>
+      <div class="name-divider" id="name-divider" aria-hidden="true">
+        <span></span><i>&hearts;</i><span></span>
+      </div>
+      <p id="display-message" class="reveal-message"></p>
+    </header>
+
+    <section id="frame-wrapper" aria-label="Framed animated ASCII portrait">
+      <div id="portrait-frame">
+        <div class="frame-aura" aria-hidden="true"></div>
+        <span class="corner tl" aria-hidden="true"></span>
+        <span class="corner tr" aria-hidden="true"></span>
+        <span class="corner bl" aria-hidden="true"></span>
+        <span class="corner br" aria-hidden="true"></span>
+        <canvas id="portrait" aria-label="An animated portrait drawn with ASCII characters"></canvas>
+      </div>
+      <div id="frame-signature" class="frame-signature" hidden></div>
+    </section>
+
+    <!-- Discreet, low-opacity corner controls (appear clearly only on hover) -->
+    <nav id="controls" aria-label="Scene controls">
+      <button type="button" id="btn-hearts" title="Celebration &amp; Balloons (H)">&#127881; Celebrate</button>
+      <button type="button" id="btn-sound" title="Play / Pause Sound">&#9834; Sound</button>
+      <button type="button" id="btn-add-audio" title="Choose MP3 / Audio">&#9835; Add Audio</button>
+      <button type="button" id="btn-replay" title="Replay (R)">&#8635; Replay</button>
+      <button type="button" id="btn-theme" title="Switch Vibe / Theme (T)">&#10022; Vibe</button>
+      <button type="button" id="btn-save" title="Save Keepsake Card (S)">&#8595; Save</button>
+      <button type="button" id="btn-edit" title="Customize">&#9998; Edit</button>
+    </nav>
+  </main>
+
+  <!-- Setup / Customize Screen (shown when no photo is set or when Edit is clicked) -->
+  <div id="welcome" hidden>
+    <div class="upload-card">
+      <div class="card-heart" aria-hidden="true">&hearts;</div>
+      <h1>Create Something Special</h1>
+      <p class="subtitle">Choose a photo, add their name &amp; a heartfelt message — it will compile like a custom-coded gift.</p>
+
+      <label id="drop-zone" class="drop-zone" for="picker">
+        <input id="picker" type="file" accept="image/*" hidden />
+        <div id="preview-wrap" class="preview-wrap" hidden>
+          <img id="photo-preview" alt="Selected photo preview" />
+          <div class="preview-meta">
+            <span class="preview-ready">Photo ready</span>
+            <span class="change-pill">Change photo</span>
+          </div>
+        </div>
+        <div id="drop-placeholder" class="drop-placeholder">
+          <div class="upload-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M12 16V4m0 0-4 4m4-4 4 4" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <span class="drop-title">Upload their photo</span>
+          <span class="drop-hint">Click or drag &amp; drop (stays 100% private on your device)</span>
+        </div>
+      </label>
+
+      <div class="field-row">
+        <div class="field-group">
+          <label for="input-name">Their Name</label>
+          <input id="input-name" type="text" maxlength="48" placeholder="e.g. Ananya" autocomplete="off" />
+        </div>
+        <div class="field-group">
+          <label for="input-from">From (optional)</label>
+          <input id="input-from" type="text" maxlength="32" placeholder="e.g. Yours" autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label for="input-message">Your Message</label>
+        <textarea id="input-message" rows="2" maxlength="180" placeholder="Write something from the heart..."></textarea>
+      </div>
+
+      <div class="audio-controls-box">
+        <div class="field-group">
+          <label for="sound-preset">Select Sound / Melody</label>
+          <select id="sound-preset">
+            <option value="music-box">Romantic Music Box</option>
+            <option value="piano">Dreamy Soft Piano</option>
+            <option value="starlight">Starlight Chimes</option>
+            <option value="guitar">Warm Guitar Pluck</option>
+          </select>
+        </div>
+
+        <label class="audio-picker" for="audio-picker">
+          <input id="audio-picker" type="file" accept="audio/*,video/mp4,.mp4" hidden />
+          <span class="audio-icon" aria-hidden="true">&#9835;</span>
+          <span id="audio-name" class="audio-name">Or add MP3 / MP4 audio from device</span>
+        </label>
+      </div>
+
+      <button type="button" id="btn-start" class="primary-btn" disabled>
+        <span>Run &amp; Reveal</span>
+        <span class="btn-arrow" aria-hidden="true">&hearts;</span>
+      </button>
+      <p id="form-error" class="form-error" hidden></p>
+    </div>
+  </div>
+
+  <div id="toast" hidden></div>
+
+  <footer id="dev-credit">Developer: <span>Ramji Patel</span></footer>
+
+  <script src="portrait.js"></script>
+  <!-- Your own photo + settings (created by tools/embed-photo.js, never committed) -->
+  <script src="my-portrait.js" onerror="this.remove()"></script>
+  <script src="animated-ascii.js"></script>
+</body>
+</html>
