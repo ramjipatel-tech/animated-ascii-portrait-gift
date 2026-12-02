@@ -42,13 +42,19 @@
     </header>
 
     <section id="frame-wrapper" aria-label="Framed animated ASCII portrait">
-      <div id="portrait-frame">
-        <div class="frame-aura" aria-hidden="true"></div>
-        <span class="corner tl" aria-hidden="true"></span>
-        <span class="corner tr" aria-hidden="true"></span>
-        <span class="corner bl" aria-hidden="true"></span>
-        <span class="corner br" aria-hidden="true"></span>
-        <canvas id="portrait" aria-label="An animated portrait drawn with ASCII characters"></canvas>
+      <div class="stage-row">
+        <div id="portrait-frame">
+          <div class="frame-aura" aria-hidden="true"></div>
+          <span class="corner tl" aria-hidden="true"></span>
+          <span class="corner tr" aria-hidden="true"></span>
+          <span class="corner bl" aria-hidden="true"></span>
+          <span class="corner br" aria-hidden="true"></span>
+          <canvas id="portrait" aria-label="An animated portrait drawn with ASCII characters"></canvas>
+        </div>
+
+        <aside id="trend-panel" class="trend-panel" aria-label="Dedicated name lines" hidden>
+          <ul id="trend-lines" class="trend-lines"></ul>
+        </aside>
       </div>
       <div id="shayari-line" class="shayari-line" hidden></div>
       <div id="frame-signature" class="frame-signature" hidden></div>
@@ -98,12 +104,25 @@
       <div class="field-row">
         <div class="field-group">
           <label for="input-name">Their Name</label>
-          <input id="input-name" type="text" maxlength="48" placeholder="e.g. Ananya" autocomplete="off" />
+          <input id="input-name" type="text" maxlength="48" placeholder="e.g. Ramji" autocomplete="off" />
         </div>
         <div class="field-group">
-          <label for="input-from">From (optional)</label>
-          <input id="input-from" type="text" maxlength="32" placeholder="e.g. Yours" autocomplete="off" />
+          <label for="input-relation">Made For (Relation)</label>
+          <select id="input-relation">
+            <option value="brother">Brother (Bhaiya)</option>
+            <option value="sister">Sister (Behen)</option>
+            <option value="friend">Dost / Friend</option>
+            <option value="bestfriend">Best Friend</option>
+            <option value="boyfriend">Boyfriend</option>
+            <option value="girlfriend">Girlfriend</option>
+            <option value="special">Special One</option>
+          </select>
         </div>
+      </div>
+
+      <div class="field-group">
+        <label for="input-from">From (optional)</label>
+        <input id="input-from" type="text" maxlength="32" placeholder="e.g. Yours" autocomplete="off" />
       </div>
 
       <div class="field-group">

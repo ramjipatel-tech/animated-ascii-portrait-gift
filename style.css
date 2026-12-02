@@ -198,7 +198,9 @@ body[data-theme="paper"] #welcome {
 
 .upload-card {
   width: min(460px, 100%);
-  padding: 26px 26px 22px;
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 24px 24px 20px;
   border-radius: 22px;
   background: var(--surface);
   border: 1px solid var(--surface-border);
@@ -633,10 +635,20 @@ body[data-theme="paper"] .rec-choice-box {
   transform: translateY(0) scale(1);
 }
 
+.stage-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  width: 100%;
+  max-width: min(1040px, 95vw);
+}
+
 #portrait-frame {
   position: relative;
-  width: min(640px, 90vw);
-  height: min(60vh, 560px);
+  width: min(560px, 88vw);
+  height: min(56vh, 520px);
+  flex-shrink: 0;
   border-radius: 18px;
   padding: 9px;
   border: 1px solid var(--frame-border);
@@ -649,6 +661,58 @@ body[data-theme="paper"] .rec-choice-box {
   transform-style: preserve-3d;
   transition: transform 0.22s ease-out;
   animation: frameBreathe 6s ease-in-out infinite;
+}
+
+.trend-panel {
+  width: min(350px, 88vw);
+  max-height: min(56vh, 520px);
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45), 0 0 32px var(--frame-glow);
+  backdrop-filter: blur(10px);
+  overflow-y: auto;
+}
+.trend-lines {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.trend-lines li {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(12.5px, 1.45vw, 14.5px);
+  line-height: 1.45;
+  color: var(--text);
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border-left: 2px solid var(--accent);
+  animation: trendSlideIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+body[data-theme="paper"] .trend-lines li {
+  background: rgba(0, 0, 0, 0.04);
+}
+@keyframes trendSlideIn {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (max-width: 860px) {
+  .stage-row {
+    flex-direction: column;
+    gap: 10px;
+  }
+  #portrait-frame {
+    width: min(420px, 90vw);
+    height: min(40vh, 360px);
+  }
+  .trend-panel {
+    width: min(420px, 90vw);
+    max-height: 22vh;
+    padding: 10px 12px;
+  }
 }
 body[data-theme="paper"] #portrait-frame {
   background: rgba(246, 241, 234, 0.94);

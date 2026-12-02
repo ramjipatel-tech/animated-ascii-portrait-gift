@@ -1062,6 +1062,8 @@
   const displayMessage = document.getElementById("display-message");
   const frameWrapper = document.getElementById("frame-wrapper");
   const portraitFrame = document.getElementById("portrait-frame");
+  const trendPanel = document.getElementById("trend-panel");
+  const trendLinesEl = document.getElementById("trend-lines");
   const frameSignature = document.getElementById("frame-signature");
   const controlsBar = document.getElementById("controls");
   const dropZone = document.getElementById("drop-zone");
@@ -1069,6 +1071,7 @@
   const dropPlaceholder = document.getElementById("drop-placeholder");
   const photoPreview = document.getElementById("photo-preview");
   const inputName = document.getElementById("input-name");
+  const inputRelation = document.getElementById("input-relation");
   const inputFrom = document.getElementById("input-from");
   const inputMessage = document.getElementById("input-message");
   const btnStart = document.getElementById("btn-start");
@@ -1078,8 +1081,10 @@
 
   let selectedSrc = "";
   let currentName = "";
+  let currentRelation = "brother";
   let currentFrom = "";
   let currentMessage = "";
+  let visibleTrendLines = [];
   let storyTimers = [];
   let vibeIndex = 0;
   const VIBES = [
@@ -1087,6 +1092,70 @@
     { theme: "dark", vibe: "starlight" },
     { theme: "paper", vibe: "rose" },
   ];
+
+  function buildTrendLines(rawName, relation) {
+    const clean = (rawName || "Ramji").trim();
+    const compact = clean.replace(/\s+/g, "");
+    const len = compact.length;
+    const p1 = compact.slice(0, 1) || "Y";
+    const p2 = compact.slice(0, Math.min(2, len));
+    const p3 = compact.slice(0, Math.min(3, len));
+    const splitAt = Math.max(1, Math.ceil(len * 0.6));
+    const p4 = len > 3 ? `${compact.slice(0, splitAt)}..${compact.slice(splitAt)}` : compact;
+
+    const prefixes = [`${p1}💜`];
+    if (len >= 2) prefixes.push(`${p2}🎀`);
+    if (len >= 3) prefixes.push(`${p3}🌸`);
+    prefixes.push(`${p4}🫶`);
+
+    const templates = {
+      brother: [
+        `${clean} mere pyare bhaiya 🥹`,
+        `${clean} my favourite brother 🎀 I am so lucky to have you as my brother 🥺`,
+        `Mera pyara bhaiya 🫶🌹`,
+        `Hamesha khush rehna 💗`,
+      ],
+      sister: [
+        `${clean} meri pyari behen 🥹`,
+        `${clean} my favourite sister 🎀 I am so lucky to have you as my sister 🥺`,
+        `Meri pyari behen 🫶🌹`,
+        `Hamesha khush rehna 💗`,
+      ],
+      friend: [
+        `${clean} mere pyare dost 🥹`,
+        `${clean} my favourite friend 🎀 I am so lucky to have a dost like you 🥺`,
+        `Mera sabse achha yaar 🫶🌹`,
+        `Hamesha khush rehna 💗`,
+      ],
+      bestfriend: [
+        `${clean} meri jaan bestie 🥹`,
+        `${clean} my favourite best friend 🎀 I am so lucky to have you in my life 🥺`,
+        `Mera forever bestie 🫶🌹`,
+        `Hamesha muskurate rehna 💗`,
+      ],
+      boyfriend: [
+        `${clean} mere sabse special 🥹`,
+        `${clean} my favourite person 🎀 I am so lucky to have you in my life 🥺`,
+        `Mere dil ke sabse kareeb 🫶🌹`,
+        `Hamesha mere saath khush rehna 💗`,
+      ],
+      girlfriend: [
+        `${clean} meri sabse pyari 🥹`,
+        `${clean} my favourite person 🎀 I am so lucky to have you in my life 🥺`,
+        `Mere dil ki duniya 🫶🌹`,
+        `Hamesha muskurati rehna 💗`,
+      ],
+      special: [
+        `${clean} mere liye sabse khaas 🥹`,
+        `${clean} my favourite person 🎀 I am so lucky to have you 🥺`,
+        `Dil se dua hai aapke liye 🫶🌹`,
+        `Hamesha khush rehna 💗`,
+      ],
+    };
+
+    const body = templates[relation] || templates.special;
+    return [...prefixes, ...body];
+  }
 
   function clearStoryTimers() {
     for (const id of storyTimers) clearTimeout(id);
@@ -1471,14 +1540,32 @@
           }
         }, msgStartDelay));
 
-        // Stage 3: Framed Animated ASCII Portrait
+        // Stage 3: Framed Animated ASCII Portrait + Side Trend Lines
         const frameDelay = msgStartDelay + (msg ? Math.min(2600, msg.length * charDelay + 350) : 250);
+        if (trendLinesEl) trendLinesEl.innerHTML = "";
+        if (trendPanel) trendPanel.hidden = true;
+        visibleTrendLines = [];
+
         storyTimers.push(setTimeout(() => {
           frameWrapper.classList.add("is-visible");
           controlsBar.classList.add("is-visible");
+          if (trendPanel) trendPanel.hidden = false;
           spawnHeartShower();
           const base = window.PORTRAIT_SETTINGS || {};
           load(src, customSettings || { face: base.face || { x: 0.5, y: 0.42, w: 0.18, h: 0.28 }, wind: base.wind });
+
+          const linesToType = buildTrendLines(nameText, currentRelation);
+          linesToType.forEach((lineText, idx) => {
+            storyTimers.push(setTimeout(() => {
+              visibleTrendLines.push(lineText);
+              if (trendLinesEl) {
+                const li = document.createElement("li");
+                li.textContent = lineText;
+                trendLinesEl.appendChild(li);
+                if (trendPanel) trendPanel.scrollTop = trendPanel.scrollHeight;
+              }
+            }, 600 + idx * 1150));
+          });
         }, frameDelay));
       }, 480));
     };
@@ -1542,6 +1629,7 @@
         return;
       }
       currentName = (inputName ? inputName.value : "").trim();
+      currentRelation = inputRelation ? inputRelation.value : "brother";
       currentFrom = (inputFrom ? inputFrom.value : "").trim();
       currentMessage = (inputMessage ? inputMessage.value : "").trim();
       if (autoRecord4K) start4KRecording();
@@ -1629,10 +1717,11 @@
         recCtx.fillText(displayMessage.textContent.slice(0, 72), W / 2, 335);
       }
 
-      // Framed ASCII Portrait centered in 4K
+      // Framed ASCII Portrait + Side Trend Card in 4K
       if (frameWrapper && frameWrapper.classList.contains("is-visible") && canvas.width > 0) {
-        const fw = 1520, fh = 1320;
-        const fx = (W - fw) / 2, fy = 420;
+        const hasTrend = visibleTrendLines.length > 0;
+        const fw = hasTrend ? 1340 : 1520, fh = 1280;
+        const fx = hasTrend ? 360 : (W - fw) / 2, fy = 420;
         recCtx.fillStyle = isPaper ? "#f6f1ea" : "#08060c";
         recCtx.strokeStyle = accent;
         recCtx.lineWidth = 4;
@@ -1643,6 +1732,21 @@
         const scale = Math.min(iw / canvas.width, ih / canvas.height);
         const dw = canvas.width * scale, dh = canvas.height * scale;
         recCtx.drawImage(canvas, fx + (fw - dw) / 2, fy + (fh - dh) / 2, dw, dh);
+
+        if (hasTrend) {
+          const tx = fx + fw + 80, ty = fy, tw = 1660, th = fh;
+          recCtx.fillStyle = isPaper ? "rgba(255,252,247,0.9)" : "rgba(20,14,24,0.84)";
+          recCtx.strokeStyle = "rgba(255,190,210,0.28)";
+          recCtx.lineWidth = 3;
+          recCtx.beginPath(); recCtx.roundRect(tx, ty, tw, th, 36); recCtx.fill(); recCtx.stroke();
+          recCtx.textAlign = "left";
+          recCtx.font = "44px Georgia, serif";
+          visibleTrendLines.slice(-8).forEach((ln, i) => {
+            recCtx.fillStyle = textCol;
+            recCtx.fillText(ln, tx + 54, ty + 115 + i * 145);
+          });
+          recCtx.textAlign = "center";
+        }
       }
 
       if (shayariEl && shayariEl.textContent) {
