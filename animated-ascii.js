@@ -38,7 +38,16 @@
   let grain = null;
   let startTime = performance.now();
   let debug = false;
-  const ANIM_MODES = ["Living Glow", "Heartbeat Close-Up", "Starfall 3D", "Aurora Pan", "Radiant Showcase", "Celebration Finale"];
+  const ANIM_MODES = [
+    "Living Glow",
+    "Heartbeat Close-Up",
+    "Starfall 3D",
+    "Aurora Pan",
+    "Radiant Showcase",
+    "Celebration Finale",
+    "Galaxy Orbit",
+    "Neon Prism",
+  ];
   let animMode = 0;
   let lastAutoModeIndex = -1;
   let manualModeOffset = 0;
@@ -431,6 +440,8 @@
       { zoom: 1.09, panX: Math.sin(t * 0.45) * 24, panY: Math.cos(t * 0.35) * 10, tiltX: -1.6, tiltY: Math.sin(t * 0.4) * 2.4, clarity: 0.30 },
       { zoom: 1.06, panX: 0, panY: -4, tiltX: 0.8, tiltY: 1.4, clarity: 0.50 },
       { zoom: 0.96, panX: 0, panY: 6, tiltX: Math.sin(t * 0.8) * 1.8, tiltY: Math.cos(t * 0.7) * 2.0, clarity: 0.34 },
+      { zoom: 1.11, panX: Math.cos(t * 0.9) * 16, panY: Math.sin(t * 0.9) * 10, tiltX: Math.sin(t * 0.9) * 2.4, tiltY: Math.cos(t * 0.9) * 2.4, clarity: 0.36 },
+      { zoom: 1.03, panX: 0, panY: -2, tiltX: -1.4, tiltY: Math.sin(t * 1.1) * 2.6, clarity: 0.42 },
     ];
     const targetPose = poseTargets[animMode] || poseTargets[0];
     poseState.zoom += (targetPose.zoom - poseState.zoom) * 0.07;
@@ -630,6 +641,23 @@
           // Celebration Storm: golden edge & highlight shimmer
           if (cell.fade < 0.7 || hash(cell.c, cell.r, Math.floor(t * 8)) > 0.97) {
             glow = Math.max(glow, 0.85 * modeFade);
+          }
+        } else if (animMode === 6) {
+          // Galaxy Orbit: swirling orbital sparkle ring around the portrait
+          const fdx = (cell.c - face.x * cols) * CHAR_ASPECT;
+          const fdy = cell.r - face.y * rows;
+          const ang = Math.atan2(fdy, fdx);
+          const dist = Math.hypot(fdx, fdy);
+          const spiral = Math.sin(dist * 0.22 - t * 4.5 + ang * 2);
+          if (spiral > 0.55) glow = Math.max(glow, (spiral - 0.55) * 1.7 * modeFade);
+        } else if (animMode === 7) {
+          // Neon Prism: vertical holographic scan-beam sweeping top-to-bottom
+          const beam = ((t * 0.75) % 1.3) - 0.15;
+          const normR = cell.r / Math.max(1, rows);
+          const band = 1 - Math.abs(normR - beam) / 0.10;
+          if (band > 0) {
+            glow = Math.max(glow, band * 1.0 * modeFade);
+            y -= band * 2.2 * modeFade;
           }
         }
       }
@@ -931,9 +959,21 @@
       }
     }
 
-    // Keep a few gentle balloons floating during active scene
+    // Keep a few gentle balloons & shooting stars active during the scene
     if (!reduceMotion && scene && !scene.hidden && fxBalloons.length < 4 && Math.random() < 0.015) {
       spawnBalloon();
+    }
+    if (!reduceMotion && scene && !scene.hidden && Math.random() < 0.025) {
+      fxBursts.push({
+        x: Math.random() * W * 0.8,
+        y: Math.random() * H * 0.35,
+        vx: 7 + Math.random() * 6,
+        vy: 2.5 + Math.random() * 2.5,
+        life: 0.9,
+        size: 5,
+        heart: false,
+        color: secondary,
+      });
     }
 
     // Update & draw balloons
@@ -1460,9 +1500,210 @@
       currentFrom = (inputFrom ? inputFrom.value : "").trim();
       currentMessage = (inputMessage ? inputMessage.value : "").trim();
       startSelectedAudio();
+      if (autoRecord4K) start4KRecording();
       playStorySequence(selectedSrc, currentName, currentMessage, currentFrom);
     });
   }
+
+  // ---------- Auto 4K Video Recording (Yes / No, stops when song ends) ----------
+  let autoRecord4K = false;
+  let mediaRecorder = null;
+  let recChunks = [];
+  let recCanvas = null, recCtx = null, recRaf = 0, recTimer = 0, recStartMs = 0, recAutoStopTimer = 0;
+  let recAudioDest = null;
+  const connectedMediaElements = new WeakMap();
+
+  const recYesBtn = document.getElementById("rec-yes");
+  const recNoBtn = document.getElementById("rec-no");
+  const recIndicator = document.getElementById("rec-indicator");
+  const recLabel = document.getElementById("rec-label");
+  const btnStopRec = document.getElementById("btn-stop-rec");
+
+  function setAutoRecChoice(yes) {
+    autoRecord4K = !!yes;
+    if (recYesBtn) {
+      recYesBtn.classList.toggle("is-active", autoRecord4K);
+      recYesBtn.setAttribute("aria-pressed", String(autoRecord4K));
+    }
+    if (recNoBtn) {
+      recNoBtn.classList.toggle("is-active", !autoRecord4K);
+      recNoBtn.setAttribute("aria-pressed", String(!autoRecord4K));
+    }
+  }
+  if (recYesBtn) recYesBtn.addEventListener("click", () => setAutoRecChoice(true));
+  if (recNoBtn) recNoBtn.addEventListener("click", () => setAutoRecChoice(false));
+
+  function draw4KFrame() {
+    if (!mediaRecorder || mediaRecorder.state !== "recording" || !recCtx || !recCanvas) return;
+    recRaf = requestAnimationFrame(draw4KFrame);
+    const W = 3840, H = 2160;
+    const isPaper = theme === "paper";
+    const vibe = document.body.getAttribute("data-vibe") || "rose";
+    const bgCol = isPaper ? "#f6f1ea" : vibe === "starlight" ? "#05060b" : "#07050a";
+    const accent = isPaper ? "#b84b6b" : vibe === "starlight" ? "#b8d0ff" : "#ff8fb1";
+    const accent2 = isPaper ? "#8c5a3c" : vibe === "starlight" ? "#ffffff" : "#ffd6a5";
+    const textCol = isPaper ? "#22171b" : "#faf5f8";
+    const mutedCol = isPaper ? "#6e555e" : "#c2b2be";
+
+    recCtx.fillStyle = bgCol;
+    recCtx.fillRect(0, 0, W, H);
+    const aura = recCtx.createRadialGradient(W * 0.5, H * 0.2, 80, W * 0.5, H * 0.5, W * 0.6);
+    aura.addColorStop(0, isPaper ? "rgba(184,75,107,0.12)" : vibe === "starlight" ? "rgba(150,190,255,0.18)" : "rgba(255,110,160,0.18)");
+    aura.addColorStop(1, "rgba(0,0,0,0)");
+    recCtx.fillStyle = aura;
+    recCtx.fillRect(0, 0, W, H);
+
+    // Draw FX layer (balloons, confetti, hearts, shooting stars) scaled to 4K
+    if (fxCanvas && fxCanvas.width > 0) {
+      recCtx.drawImage(fxCanvas, 0, 0, W, H);
+    }
+
+    if (codeIntro && !codeIntro.hidden && codeStream) {
+      recCtx.fillStyle = "rgba(12, 9, 16, 0.9)";
+      recCtx.strokeStyle = "rgba(255, 190, 210, 0.25)";
+      recCtx.lineWidth = 4;
+      recCtx.beginPath(); recCtx.roundRect(W * 0.26, H * 0.34, W * 0.48, H * 0.32, 36); recCtx.fill(); recCtx.stroke();
+      recCtx.fillStyle = textCol;
+      recCtx.font = "44px ui-monospace, Menlo, monospace";
+      recCtx.textAlign = "left";
+      const lines = (codeStream.textContent || "").split("\n");
+      lines.forEach((ln, idx) => recCtx.fillText(ln, W * 0.29, H * 0.43 + idx * 68));
+    } else if (scene && !scene.hidden) {
+      recCtx.textAlign = "center";
+      recCtx.fillStyle = accent;
+      recCtx.font = "italic 40px Georgia, serif";
+      recCtx.fillText("crafted just for you", W / 2, 130);
+
+      recCtx.fillStyle = textCol;
+      recCtx.font = "600 108px Georgia, serif";
+      recCtx.fillText(displayName ? displayName.textContent : (currentName || "For You"), W / 2, 245);
+
+      if (displayMessage && displayMessage.textContent) {
+        recCtx.fillStyle = mutedCol;
+        recCtx.font = "italic 46px Georgia, serif";
+        recCtx.fillText(displayMessage.textContent.slice(0, 72), W / 2, 335);
+      }
+
+      // Framed ASCII Portrait centered in 4K
+      if (frameWrapper && frameWrapper.classList.contains("is-visible") && canvas.width > 0) {
+        const fw = 1520, fh = 1320;
+        const fx = (W - fw) / 2, fy = 420;
+        recCtx.fillStyle = isPaper ? "#f6f1ea" : "#08060c";
+        recCtx.strokeStyle = accent;
+        recCtx.lineWidth = 4;
+        recCtx.beginPath(); recCtx.roundRect(fx, fy, fw, fh, 40); recCtx.fill(); recCtx.stroke();
+
+        const pad = 28;
+        const iw = fw - pad * 2, ih = fh - pad * 2;
+        const scale = Math.min(iw / canvas.width, ih / canvas.height);
+        const dw = canvas.width * scale, dh = canvas.height * scale;
+        recCtx.drawImage(canvas, fx + (fw - dw) / 2, fy + (fh - dh) / 2, dw, dh);
+      }
+
+      if (currentFrom) {
+        recCtx.fillStyle = accent2;
+        recCtx.font = "italic 44px Georgia, serif";
+        recCtx.fillText(`— ${currentFrom} ♥`, W / 2, 1840);
+      }
+    }
+
+    recCtx.textAlign = "center";
+    recCtx.fillStyle = mutedCol;
+    recCtx.globalAlpha = 0.8;
+    recCtx.font = "34px ui-monospace, monospace";
+    recCtx.fillText("Developer: Ramji Patel", W / 2, H - 70);
+    recCtx.globalAlpha = 1;
+  }
+
+  function stop4KRecording() {
+    clearTimeout(recAutoStopTimer);
+    clearInterval(recTimer);
+    cancelAnimationFrame(recRaf);
+    if (customAudio) {
+      customAudio.onended = null;
+      customAudio.loop = true;
+    }
+    if (recIndicator) recIndicator.hidden = true;
+    if (mediaRecorder && mediaRecorder.state === "recording") {
+      mediaRecorder.stop();
+    }
+  }
+
+  function start4KRecording() {
+    if (typeof MediaRecorder === "undefined") {
+      showToast("4K Recording is not supported in this browser.");
+      return;
+    }
+    if (!recCanvas) {
+      recCanvas = document.createElement("canvas");
+      recCanvas.width = 3840;
+      recCanvas.height = 2160;
+      recCtx = recCanvas.getContext("2d");
+    }
+
+    const stream = recCanvas.captureStream(30);
+
+    // Attach audio stream if possible (custom MP3/MP4 or Web Audio synth)
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        if (!recAudioDest) recAudioDest = audioCtx.createMediaStreamDestination();
+        if (customAudio) {
+          customAudio.loop = false; // play once and auto-stop when song ends
+          let srcNode = connectedMediaElements.get(customAudio);
+          if (!srcNode) {
+            srcNode = audioCtx.createMediaElementSource(customAudio);
+            srcNode.connect(audioCtx.destination);
+            srcNode.connect(recAudioDest);
+            connectedMediaElements.set(customAudio, srcNode);
+          }
+          recAudioDest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
+          customAudio.onended = () => stop4KRecording();
+        }
+      }
+    } catch (_) {
+      // Fallback: video-only recording if browser blocks local file:// audio capture
+    }
+
+    const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
+      ? "video/webm;codecs=vp9,opus"
+      : MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")
+      ? "video/webm;codecs=vp8,opus"
+      : "video/webm";
+
+    recChunks = [];
+    mediaRecorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 18000000 });
+    mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recChunks.push(e.data); };
+    mediaRecorder.onstop = () => {
+      const blob = new Blob(recChunks, { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "made-for-you-4K.webm";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    };
+
+    mediaRecorder.start(500);
+    recStartMs = performance.now();
+    if (recIndicator) recIndicator.hidden = false;
+    recTimer = setInterval(() => {
+      const sec = Math.floor((performance.now() - recStartMs) / 1000);
+      const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+      const ss = String(sec % 60).padStart(2, "0");
+      if (recLabel) recLabel.textContent = `REC 4K • ${mm}:${ss}`;
+    }, 500);
+
+    // If no custom MP3/MP4 song is set, auto-stop after 28s (full cycle of all animations)
+    if (!customAudio) {
+      recAutoStopTimer = setTimeout(() => stop4KRecording(), 28000);
+    }
+    draw4KFrame();
+  }
+
+  if (btnStopRec) btnStopRec.addEventListener("click", stop4KRecording);
 
   const btnHearts = document.getElementById("btn-hearts");
   const btnEffect = document.getElementById("btn-effect");

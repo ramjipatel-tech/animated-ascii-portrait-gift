@@ -11,6 +11,13 @@
   <div class="ambient-bg" aria-hidden="true"></div>
   <canvas id="fx-layer" aria-hidden="true"></canvas>
 
+  <!-- Auto 4K Recording Indicator -->
+  <div id="rec-indicator" hidden>
+    <span class="rec-dot" aria-hidden="true"></span>
+    <span id="rec-label">REC 4K &bull; 00:00</span>
+    <button type="button" id="btn-stop-rec">Stop &amp; Save</button>
+  </div>
+
   <!-- Phase 0: Live-code intro that runs before the reveal -->
   <div id="code-intro" hidden aria-hidden="true">
     <div class="code-terminal">
@@ -119,6 +126,14 @@
           <span class="audio-icon" aria-hidden="true">&#9835;</span>
           <span id="audio-name" class="audio-name">Or add MP3 / MP4 audio from device</span>
         </label>
+      </div>
+
+      <div class="rec-choice-box">
+        <span class="rec-choice-label">Auto 4K Recording (till song ends)?</span>
+        <div class="rec-choice-btns" role="radiogroup" aria-label="Auto 4K Recording">
+          <button type="button" id="rec-yes" class="rec-pill" aria-pressed="false">Yes</button>
+          <button type="button" id="rec-no" class="rec-pill is-active" aria-pressed="true">No</button>
+        </div>
       </div>
 
       <button type="button" id="btn-start" class="primary-btn" disabled>
