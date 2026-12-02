@@ -1111,43 +1111,43 @@
     const templates = {
       brother: [
         `${clean} mere pyare bhaiya 🥹`,
-        `${clean} my favourite brother 🎀 I am so lucky to have you as my brother 🥺`,
+        `${clean} my favourite brother 🎀 ${clean} I am so lucky to have you as my brother 🥺`,
         `Mera pyara bhaiya 🫶🌹`,
         `Hamesha khush rehna 💗`,
       ],
       sister: [
         `${clean} meri pyari behen 🥹`,
-        `${clean} my favourite sister 🎀 I am so lucky to have you as my sister 🥺`,
+        `${clean} my favourite sister 🎀 ${clean} I am so lucky to have you as my sister 🥺`,
         `Meri pyari behen 🫶🌹`,
         `Hamesha khush rehna 💗`,
       ],
       friend: [
         `${clean} mere pyare dost 🥹`,
-        `${clean} my favourite friend 🎀 I am so lucky to have a dost like you 🥺`,
+        `${clean} my favourite friend 🎀 ${clean} I am so lucky to have a dost like you 🥺`,
         `Mera sabse achha yaar 🫶🌹`,
         `Hamesha khush rehna 💗`,
       ],
       bestfriend: [
         `${clean} meri jaan bestie 🥹`,
-        `${clean} my favourite best friend 🎀 I am so lucky to have you in my life 🥺`,
+        `${clean} my favourite best friend 🎀 ${clean} I am so lucky to have you in my life 🥺`,
         `Mera forever bestie 🫶🌹`,
         `Hamesha muskurate rehna 💗`,
       ],
       boyfriend: [
         `${clean} mere sabse special 🥹`,
-        `${clean} my favourite person 🎀 I am so lucky to have you in my life 🥺`,
+        `${clean} my favourite person 🎀 ${clean} I am so lucky to have you in my life 🥺`,
         `Mere dil ke sabse kareeb 🫶🌹`,
         `Hamesha mere saath khush rehna 💗`,
       ],
       girlfriend: [
         `${clean} meri sabse pyari 🥹`,
-        `${clean} my favourite person 🎀 I am so lucky to have you in my life 🥺`,
+        `${clean} my favourite person 🎀 ${clean} I am so lucky to have you in my life 🥺`,
         `Mere dil ki duniya 🫶🌹`,
         `Hamesha muskurati rehna 💗`,
       ],
       special: [
         `${clean} mere liye sabse khaas 🥹`,
-        `${clean} my favourite person 🎀 I am so lucky to have you 🥺`,
+        `${clean} my favourite person 🎀 ${clean} I am so lucky to have you 🥺`,
         `Dil se dua hai aapke liye 🫶🌹`,
         `Hamesha khush rehna 💗`,
       ],
@@ -1555,17 +1555,33 @@
           load(src, customSettings || { face: base.face || { x: 0.5, y: 0.42, w: 0.18, h: 0.28 }, wind: base.wind });
 
           const linesToType = buildTrendLines(nameText, currentRelation);
-          linesToType.forEach((lineText, idx) => {
-            storyTimers.push(setTimeout(() => {
-              visibleTrendLines.push(lineText);
-              if (trendLinesEl) {
-                const li = document.createElement("li");
-                li.textContent = lineText;
-                trendLinesEl.appendChild(li);
-                if (trendPanel) trendPanel.scrollTop = trendPanel.scrollHeight;
+          let lineIdx = 0;
+          const typeTrendLine = () => {
+            if (lineIdx >= linesToType.length) return;
+            const chars = Array.from(linesToType[lineIdx]);
+            const li = document.createElement("li");
+            li.classList.add("is-typing");
+            if (trendLinesEl) trendLinesEl.appendChild(li);
+            const rowIndex = visibleTrendLines.length;
+            visibleTrendLines.push("");
+            let chIdx = 0;
+            const stepChar = () => {
+              chIdx++;
+              const partial = chars.slice(0, chIdx).join("");
+              li.textContent = partial;
+              visibleTrendLines[rowIndex] = partial;
+              if (trendPanel) trendPanel.scrollTop = trendPanel.scrollHeight;
+              if (chIdx < chars.length) {
+                storyTimers.push(setTimeout(stepChar, 36));
+              } else {
+                li.classList.remove("is-typing");
+                lineIdx++;
+                storyTimers.push(setTimeout(typeTrendLine, 420));
               }
-            }, 600 + idx * 1150));
-          });
+            };
+            stepChar();
+          };
+          storyTimers.push(setTimeout(typeTrendLine, 500));
         }, frameDelay));
       }, 480));
     };

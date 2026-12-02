@@ -689,7 +689,13 @@ body[data-theme="paper"] .rec-choice-box {
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.04);
   border-left: 2px solid var(--accent);
-  animation: trendSlideIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: trendSlideIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.trend-lines li.is-typing::after {
+  content: "▍";
+  color: var(--accent);
+  margin-left: 2px;
+  animation: blinkCursor 0.7s steps(2, start) infinite;
 }
 body[data-theme="paper"] .trend-lines li {
   background: rgba(0, 0, 0, 0.04);
