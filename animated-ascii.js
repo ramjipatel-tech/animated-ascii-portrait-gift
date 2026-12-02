@@ -1718,11 +1718,17 @@
       // Fallback: video-only recording if browser blocks local file:// audio capture
     }
 
-    const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
-      ? "video/webm;codecs=vp9,opus"
-      : MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")
-      ? "video/webm;codecs=vp8,opus"
-      : "video/webm";
+    const MIME_CANDIDATES = [
+      "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+      "video/mp4;codecs=avc1,mp4a.40.2",
+      "video/mp4;codecs=avc1",
+      "video/mp4",
+      "video/webm;codecs=vp9,opus",
+      "video/webm;codecs=vp8,opus",
+      "video/webm",
+    ];
+    const mime = MIME_CANDIDATES.find((m) => MediaRecorder.isTypeSupported(m)) || "video/webm";
+    const ext = mime.startsWith("video/mp4") ? "mp4" : "webm";
 
     recChunks = [];
     mediaRecorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 18000000 });
@@ -1732,7 +1738,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "made-for-you-4K.webm";
+      a.download = `made-for-you-4K.${ext}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
     };
