@@ -1311,6 +1311,7 @@
     gain.gain.exponentialRampToValueAtTime(0.0001, now + preset.decay);
     osc.connect(gain);
     gain.connect(audioCtx.destination);
+    if (recAudioDest) gain.connect(recAudioDest);
     osc.start(now);
     osc.stop(now + preset.decay + 0.1);
   }
@@ -1320,6 +1321,7 @@
     if (!AC) return;
     if (!audioCtx) audioCtx = new AC();
     if (audioCtx.state === "suspended") audioCtx.resume();
+    if (!recAudioDest) recAudioDest = audioCtx.createMediaStreamDestination();
     clearInterval(soundTimer);
     const key = soundPresetEl ? soundPresetEl.value : "music-box";
     const preset = MELODY_PRESETS[key] || MELODY_PRESETS["music-box"];
@@ -1542,8 +1544,8 @@
       currentName = (inputName ? inputName.value : "").trim();
       currentFrom = (inputFrom ? inputFrom.value : "").trim();
       currentMessage = (inputMessage ? inputMessage.value : "").trim();
-      startSelectedAudio();
       if (autoRecord4K) start4KRecording();
+      startSelectedAudio();
       playStorySequence(selectedSrc, currentName, currentMessage, currentFrom);
     });
   }
@@ -1691,7 +1693,7 @@
 
     const stream = recCanvas.captureStream(30);
 
-    // Attach audio stream if possible (custom MP3/MP4 or Web Audio synth)
+    // Attach audio stream (works on http/https, blob: URLs, and built-in synth melodies)
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) {
@@ -1701,8 +1703,8 @@
         if (customAudio) {
           customAudio.loop = false; // play once and auto-stop when song ends
           customAudio.onended = () => stop4KRecording();
-          // Only route via Web Audio on http/https (Chrome mutes createMediaElementSource on file://)
-          if (window.location.protocol !== "file:") {
+          const canCaptureMedia = window.location.protocol !== "file:" || customAudio.src.startsWith("blob:");
+          if (canCaptureMedia) {
             let srcNode = connectedMediaElements.get(customAudio);
             if (!srcNode) {
               srcNode = audioCtx.createMediaElementSource(customAudio);
@@ -1710,12 +1712,22 @@
               srcNode.connect(recAudioDest);
               connectedMediaElements.set(customAudio, srcNode);
             }
-            recAudioDest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
+          } else if (typeof customAudio.captureStream === "function") {
+            const cStream = customAudio.captureStream();
+            cStream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
           }
         }
+        recAudioDest.stream.getAudioTracks().forEach((tr) => {
+          if (!stream.getAudioTracks().includes(tr)) stream.addTrack(tr);
+        });
       }
     } catch (_) {
       // Fallback: video-only recording if browser blocks local file:// audio capture
+    }
+
+    if (window.location.protocol === "file:" && customAudio && !customAudio.src.startsWith("blob:") && stream.getAudioTracks().length === 0) {
+      showToast("Tip: Browser blocks audio capture on local <b>file://</b>. Use the live Vercel link or select the MP3/MP4 via <b>Add Audio</b> so audio records into the MP4!");
+      setTimeout(() => showToast(""), 6000);
     }
 
     const MIME_CANDIDATES = [
