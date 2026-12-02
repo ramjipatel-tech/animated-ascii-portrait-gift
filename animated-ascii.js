@@ -1046,6 +1046,26 @@
       }
     }
     fxCtx.globalAlpha = 1;
+
+    // Live audio-reactive equalizer bars
+    const eqEl = document.getElementById("eq-bars");
+    if (eqEl && scene && !scene.hidden && soundOn) {
+      if (eqEl.hidden) {
+        eqEl.hidden = false;
+        if (!eqEl.children.length) {
+          for (let k = 0; k < 18; k++) eqEl.appendChild(document.createElement("span"));
+        }
+      }
+      if (audioAnalyser && freqData) audioAnalyser.getByteFrequencyData(freqData);
+      for (let k = 0; k < eqEl.children.length; k++) {
+        const v = audioAnalyser && freqData
+          ? freqData[k * 2] / 255
+          : 0.25 + 0.5 * Math.abs(Math.sin(t * 4.5 + k * 0.6));
+        eqEl.children[k].style.height = Math.round(4 + v * 14) + "px";
+      }
+    } else if (eqEl && !eqEl.hidden) {
+      eqEl.hidden = true;
+    }
   }
   if (fxCanvas) requestAnimationFrame(stepFxLayer);
 
@@ -1659,7 +1679,7 @@
   let mediaRecorder = null;
   let recChunks = [];
   let recCanvas = null, recCtx = null, recRaf = 0, recTimer = 0, recStartMs = 0, recAutoStopTimer = 0;
-  let recAudioDest = null;
+  let recAudioDest = null, recKeepAliveOsc = null, audioAnalyser = null, freqData = null;
   const connectedMediaElements = new WeakMap();
 
   const recYesBtn = document.getElementById("rec-yes");
@@ -1770,10 +1790,28 @@
         recCtx.font = "italic 40px Georgia, serif";
         recCtx.fillText(shayariEl.textContent, W / 2, 1805);
       }
+
+      // Trending Live Music Equalizer Bars in 4K
+      if (audioAnalyser && freqData) {
+        audioAnalyser.getByteFrequencyData(freqData);
+        const bars = 24, bw = 12, gap = 8;
+        const startX = W / 2 - ((bars * (bw + gap)) - gap) / 2;
+        recCtx.fillStyle = accent;
+        for (let b = 0; b < bars; b++) {
+          const val = freqData[b * 2] / 255;
+          const bh = 10 + val * 58;
+          recCtx.globalAlpha = 0.45 + val * 0.5;
+          recCtx.beginPath();
+          recCtx.roundRect(startX + b * (bw + gap), 1920 - bh, bw, bh, 6);
+          recCtx.fill();
+        }
+        recCtx.globalAlpha = 1;
+      }
+
       if (currentFrom) {
         recCtx.fillStyle = accent2;
         recCtx.font = "italic 44px Georgia, serif";
-        recCtx.fillText(`— ${currentFrom} ♥`, W / 2, 1870);
+        recCtx.fillText(`— ${currentFrom} ♥`, W / 2, 1985);
       }
     }
 
@@ -1789,6 +1827,10 @@
     clearTimeout(recAutoStopTimer);
     clearInterval(recTimer);
     cancelAnimationFrame(recRaf);
+    if (recKeepAliveOsc) {
+      try { recKeepAliveOsc.stop(); } catch (_) {}
+      recKeepAliveOsc = null;
+    }
     if (customAudio) {
       customAudio.onended = null;
       customAudio.loop = true;
@@ -1820,6 +1862,22 @@
         if (!audioCtx) audioCtx = new AC();
         if (audioCtx.state === "suspended") audioCtx.resume();
         if (!recAudioDest) recAudioDest = audioCtx.createMediaStreamDestination();
+        if (!audioAnalyser) {
+          audioAnalyser = audioCtx.createAnalyser();
+          audioAnalyser.fftSize = 128;
+          freqData = new Uint8Array(audioAnalyser.frequencyBinCount);
+        }
+
+        // Keepalive silent signal so Chrome MediaRecorder never drops the audio track
+        if (!recKeepAliveOsc) {
+          recKeepAliveOsc = audioCtx.createOscillator();
+          const silentGain = audioCtx.createGain();
+          silentGain.gain.value = 0.00001;
+          recKeepAliveOsc.connect(silentGain);
+          silentGain.connect(recAudioDest);
+          recKeepAliveOsc.start();
+        }
+
         if (customAudio) {
           customAudio.loop = false; // play once and auto-stop when song ends
           customAudio.onended = () => stop4KRecording();
@@ -1828,7 +1886,8 @@
             let srcNode = connectedMediaElements.get(customAudio);
             if (!srcNode) {
               srcNode = audioCtx.createMediaElementSource(customAudio);
-              srcNode.connect(audioCtx.destination);
+              srcNode.connect(audioAnalyser);
+              audioAnalyser.connect(audioCtx.destination);
               srcNode.connect(recAudioDest);
               connectedMediaElements.set(customAudio, srcNode);
             }
@@ -1846,17 +1905,25 @@
     }
 
     if (window.location.protocol === "file:" && customAudio && !customAudio.src.startsWith("blob:") && stream.getAudioTracks().length === 0) {
-      showToast("Tip: Browser blocks audio capture on local <b>file://</b>. Use the live Vercel link or select the MP3/MP4 via <b>Add Audio</b> so audio records into the MP4!");
+      showToast("Tip: Use the live Vercel link or pick the MP3/MP4 via <b>Add Audio</b> so audio records into the video!");
       setTimeout(() => showToast(""), 6000);
     }
 
-    const MIME_CANDIDATES = [
+    // Prioritize audio-capable codecs when audio tracks exist (never pick video-only avc1!)
+    const hasAudio = stream.getAudioTracks().length > 0;
+    const MIME_CANDIDATES = hasAudio ? [
       "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
       "video/mp4;codecs=avc1,mp4a.40.2",
-      "video/mp4;codecs=avc1",
-      "video/mp4",
+      "video/mp4;codecs=avc1,opus",
+      "video/mp4;codecs=h264,opus",
       "video/webm;codecs=vp9,opus",
       "video/webm;codecs=vp8,opus",
+      "video/mp4",
+      "video/webm",
+    ] : [
+      "video/mp4;codecs=avc1",
+      "video/mp4",
+      "video/webm;codecs=vp9",
       "video/webm",
     ];
     const mime = MIME_CANDIDATES.find((m) => MediaRecorder.isTypeSupported(m)) || "video/webm";

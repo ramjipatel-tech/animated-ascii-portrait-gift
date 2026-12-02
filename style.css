@@ -778,6 +778,22 @@ body[data-theme="paper"] #portrait-frame {
   transform: translateY(0);
 }
 
+.eq-bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  height: 18px;
+  opacity: 0.85;
+}
+.eq-bars span {
+  width: 3px;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to top, var(--accent), var(--accent-2));
+  transition: height 0.08s linear;
+}
+
 .frame-signature {
   font-family: Georgia, "Times New Roman", serif;
   font-style: italic;
