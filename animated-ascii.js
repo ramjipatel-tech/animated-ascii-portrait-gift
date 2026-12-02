@@ -1658,17 +1658,20 @@
           frameWrapper.classList.add("is-visible");
           controlsBar.classList.add("is-visible");
           if (trendPanel) trendPanel.hidden = false;
+          const trendHdr = document.getElementById("trend-header");
+          if (trendHdr) trendHdr.textContent = `♥ Dedicated to ${nameText || "You"}`;
           spawnHeartShower();
           const base = window.PORTRAIT_SETTINGS || {};
           load(src, customSettings || { face: base.face || { x: 0.5, y: 0.42, w: 0.18, h: 0.28 }, wind: base.wind });
 
           const linesToType = buildTrendLines(nameText, currentRelation);
+          const prefixCount = linesToType.length - 4;
           let lineIdx = 0;
           const typeTrendLine = () => {
             if (lineIdx >= linesToType.length) return;
             const chars = Array.from(linesToType[lineIdx]);
             const li = document.createElement("li");
-            li.classList.add("is-typing");
+            li.classList.add("is-typing", lineIdx < prefixCount ? "is-prefix" : "is-quote");
             if (trendLinesEl) trendLinesEl.appendChild(li);
             const rowIndex = visibleTrendLines.length;
             visibleTrendLines.push("");
@@ -1680,11 +1683,11 @@
               visibleTrendLines[rowIndex] = partial;
               if (trendPanel) trendPanel.scrollTop = trendPanel.scrollHeight;
               if (chIdx < chars.length) {
-                storyTimers.push(setTimeout(stepChar, 36));
+                storyTimers.push(setTimeout(stepChar, 34));
               } else {
                 li.classList.remove("is-typing");
                 lineIdx++;
-                storyTimers.push(setTimeout(typeTrendLine, 420));
+                storyTimers.push(setTimeout(typeTrendLine, 380));
               }
             };
             stepChar();
@@ -1859,15 +1862,39 @@
 
         if (hasTrend) {
           const tx = fx + fw + 80, ty = fy, tw = 1660, th = fh;
-          recCtx.fillStyle = isPaper ? "rgba(255,252,247,0.9)" : "rgba(20,14,24,0.84)";
+          recCtx.fillStyle = isPaper ? "rgba(255,252,247,0.92)" : "rgba(20,14,24,0.88)";
           recCtx.strokeStyle = "rgba(255,190,210,0.28)";
           recCtx.lineWidth = 3;
           recCtx.beginPath(); recCtx.roundRect(tx, ty, tw, th, 36); recCtx.fill(); recCtx.stroke();
           recCtx.textAlign = "left";
-          recCtx.font = "44px Georgia, serif";
-          visibleTrendLines.slice(-8).forEach((ln, i) => {
-            recCtx.fillStyle = textCol;
-            recCtx.fillText(ln, tx + 54, ty + 115 + i * 145);
+          recCtx.fillStyle = accent;
+          recCtx.font = "600 32px ui-monospace, monospace";
+          recCtx.fillText(`♥ DEDICATED TO ${(currentName || "YOU").toUpperCase()}`, tx + 60, ty + 88);
+          recCtx.strokeStyle = "rgba(255,255,255,0.12)";
+          recCtx.beginPath(); recCtx.moveTo(tx + 60, ty + 114); recCtx.lineTo(tx + tw - 60, ty + 114); recCtx.stroke();
+
+          let curY = ty + 190;
+          const maxLineW = tw - 120;
+          visibleTrendLines.forEach((ln, i) => {
+            const isPrefix = i < 4;
+            recCtx.fillStyle = isPrefix ? accent2 : textCol;
+            recCtx.font = isPrefix ? "600 50px Georgia, serif" : "italic 42px Georgia, serif";
+            const words = ln.split(" ");
+            let row = "";
+            for (const w of words) {
+              const test = row ? row + " " + w : w;
+              if (recCtx.measureText(test).width > maxLineW && row) {
+                recCtx.fillText(row, tx + 60, curY);
+                curY += 62;
+                row = w;
+              } else {
+                row = test;
+              }
+            }
+            if (row) {
+              recCtx.fillText(row, tx + 60, curY);
+              curY += isPrefix ? 82 : 76;
+            }
           });
           recCtx.textAlign = "center";
         }

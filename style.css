@@ -664,45 +664,78 @@ body[data-theme="paper"] .rec-choice-box {
 }
 
 .trend-panel {
-  width: min(350px, 88vw);
+  width: min(370px, 88vw);
   max-height: min(56vh, 520px);
-  padding: 16px 18px;
-  border-radius: 18px;
-  background: var(--surface);
+  padding: 20px 22px;
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgba(25, 16, 30, 0.86), rgba(12, 9, 18, 0.92));
   border: 1px solid var(--surface-border);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45), 0 0 32px var(--frame-glow);
-  backdrop-filter: blur(10px);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), 0 0 40px var(--frame-glow);
+  backdrop-filter: blur(14px);
   overflow-y: auto;
+  scrollbar-width: none;
 }
+.trend-panel::-webkit-scrollbar { display: none; }
+body[data-theme="paper"] .trend-panel {
+  background: linear-gradient(160deg, rgba(255, 252, 247, 0.94), rgba(248, 240, 232, 0.96));
+}
+
+.trend-header {
+  font-size: 10.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+body[data-theme="paper"] .trend-header {
+  border-bottom-color: rgba(0, 0, 0, 0.08);
+}
+
 .trend-lines {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 .trend-lines li {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(12.5px, 1.45vw, 14.5px);
-  line-height: 1.45;
+  font-size: clamp(13.5px, 1.5vw, 15.5px);
+  line-height: 1.5;
   color: var(--text);
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.04);
-  border-left: 2px solid var(--accent);
+  padding: 2px 0;
+  opacity: 0.92;
   animation: trendSlideIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.trend-lines li.is-prefix {
+  font-size: clamp(15px, 1.7vw, 17.5px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--accent-2);
+  text-shadow: 0 0 16px var(--frame-glow);
+}
+.trend-lines li.is-quote {
+  font-style: italic;
+  color: var(--text);
+  padding-top: 4px;
+}
+.trend-lines li.is-typing {
+  opacity: 1;
 }
 .trend-lines li.is-typing::after {
   content: "▍";
+  font-style: normal;
   color: var(--accent);
-  margin-left: 2px;
+  margin-left: 3px;
   animation: blinkCursor 0.7s steps(2, start) infinite;
 }
-body[data-theme="paper"] .trend-lines li {
-  background: rgba(0, 0, 0, 0.04);
-}
 @keyframes trendSlideIn {
-  from { opacity: 0; transform: translateX(12px); }
-  to { opacity: 1; transform: translateX(0); }
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @media (max-width: 860px) {
