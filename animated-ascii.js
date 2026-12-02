@@ -1797,6 +1797,7 @@
     if (!mediaRecorder || mediaRecorder.state !== "recording" || !recCtx || !recCanvas) return;
     recRaf = requestAnimationFrame(draw4KFrame);
     const W = 3840, H = 2160;
+    recCtx.setTransform(0.5, 0, 0, 0.5, 0, 0);
     const isPaper = theme === "paper";
     const vibe = document.body.getAttribute("data-vibe") || "rose";
     const bgCol = isPaper ? "#f6f1ea" : vibe === "starlight" ? "#05060b" : "#07050a";
@@ -1963,8 +1964,8 @@
     }
     if (!recCanvas) {
       recCanvas = document.createElement("canvas");
-      recCanvas.width = 3840;
-      recCanvas.height = 2160;
+      recCanvas.width = 1920;
+      recCanvas.height = 1080;
       recCtx = recCanvas.getContext("2d");
     }
 
@@ -2024,35 +2025,35 @@
       setTimeout(() => showToast(""), 6000);
     }
 
-    // Prioritize audio-capable codecs when audio tracks exist (never pick video-only avc1!)
+    // Prioritize universal MP4 format first so it opens everywhere (WhatsApp, Phone Gallery, iPhone, Android)
     const hasAudio = stream.getAudioTracks().length > 0;
     const MIME_CANDIDATES = hasAudio ? [
+      "video/mp4;codecs=avc1.42001E,mp4a.40.2",
       "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
       "video/mp4;codecs=avc1,mp4a.40.2",
       "video/mp4;codecs=avc1,opus",
-      "video/mp4;codecs=h264,opus",
-      "video/webm;codecs=vp9,opus",
-      "video/webm;codecs=vp8,opus",
       "video/mp4",
+      "video/webm;codecs=vp8,opus",
+      "video/webm;codecs=vp9,opus",
       "video/webm",
     ] : [
-      "video/mp4;codecs=avc1",
       "video/mp4",
-      "video/webm;codecs=vp9",
+      "video/mp4;codecs=avc1",
+      "video/webm;codecs=vp8",
       "video/webm",
     ];
-    const mime = MIME_CANDIDATES.find((m) => MediaRecorder.isTypeSupported(m)) || "video/webm";
+    const mime = MIME_CANDIDATES.find((m) => MediaRecorder.isTypeSupported(m)) || "video/mp4";
     const ext = mime.startsWith("video/mp4") ? "mp4" : "webm";
 
     recChunks = [];
-    mediaRecorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 18000000 });
+    mediaRecorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8000000 });
     mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recChunks.push(e.data); };
     mediaRecorder.onstop = () => {
       const blob = new Blob(recChunks, { type: mime });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `made-for-you-4K.${ext}`;
+      a.download = `made-for-you.${ext}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
     };
