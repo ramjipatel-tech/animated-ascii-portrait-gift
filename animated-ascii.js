@@ -1300,16 +1300,41 @@
     }
   }
 
-  // Soft Web-Audio melodies OR custom/default MP3 song (100% offline)
+  // Soft Web-Audio melodies OR custom/default MP3/MP4 song
   let audioCtx = null, soundTimer = null, soundOn = false;
-  let customAudio = null, customAudioUrl = "";
+  let customAudio = null, customAudioUrl = "", rawAudioArrayBuffer = null, decodedAudioBuffer = null, bufferSource = null;
   const audioPicker = document.getElementById("audio-picker");
   const audioNameEl = document.getElementById("audio-name");
   const soundPresetEl = document.getElementById("sound-preset");
 
-  function setCustomAudioSource(url, label, autoStart) {
+  function ensureAudioGraph() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    if (!recAudioDest) recAudioDest = audioCtx.createMediaStreamDestination();
+    if (!audioAnalyser) {
+      audioAnalyser = audioCtx.createAnalyser();
+      audioAnalyser.fftSize = 128;
+      freqData = new Uint8Array(audioAnalyser.frequencyBinCount);
+    }
+    return true;
+  }
+
+  function stopBufferSource() {
+    if (bufferSource) {
+      try { bufferSource.onended = null; bufferSource.stop(); } catch (_) {}
+      bufferSource = null;
+    }
+  }
+
+  function setCustomAudioSource(url, label, autoStart, rawFile) {
     if (customAudio) { customAudio.pause(); customAudio = null; }
+    stopBufferSource();
+    rawAudioArrayBuffer = null;
+    decodedAudioBuffer = null;
     clearInterval(soundTimer); soundTimer = null;
+
     const el = document.createElement("audio");
     el.src = url;
     el.loop = true;
@@ -1318,8 +1343,7 @@
     el.preload = "auto";
     el.playsInline = true;
     el.addEventListener("error", () => {
-      // If custom/default audio fails to decode or is missing, fall back cleanly to built-in melody
-      if (customAudio === el) {
+      if (customAudio === el && !rawAudioArrayBuffer) {
         customAudio = null;
         if (audioNameEl) audioNameEl.textContent = "Using built-in melody (audio file unavailable)";
         if (soundOn) startSynthMelody();
@@ -1328,13 +1352,23 @@
     customAudio = el;
     if (audioNameEl) audioNameEl.textContent = label;
     if (audioPicker && audioPicker.parentElement) audioPicker.parentElement.classList.add("has-audio");
+
+    // Pre-fetch ArrayBuffer so Web Audio AudioBufferSourceNode works reliably on Mobile + Recording
+    if (rawFile && rawFile.arrayBuffer) {
+      rawFile.arrayBuffer().then((buf) => { rawAudioArrayBuffer = buf; }).catch(() => {});
+    } else if (window.location.protocol !== "file:") {
+      fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null)).then((buf) => {
+        if (buf) rawAudioArrayBuffer = buf;
+      }).catch(() => {});
+    }
+
     if (autoStart) startSelectedAudio();
   }
 
   // If DEFAULT_SONG is configured in portrait.js, load it automatically
   if (window.DEFAULT_SONG) {
     const label = String(window.DEFAULT_SONG).split(/[\\/]/).pop() || "Default Song";
-    setCustomAudioSource(window.DEFAULT_SONG, label + " (default)", false);
+    setCustomAudioSource(window.DEFAULT_SONG, label + " (default)", false, null);
   }
 
   if (audioPicker) {
@@ -1344,7 +1378,7 @@
       if (customAudioUrl) URL.revokeObjectURL(customAudioUrl);
       customAudioUrl = URL.createObjectURL(file);
       const isInScene = scene && !scene.hidden;
-      setCustomAudioSource(customAudioUrl, file.name, isInScene);
+      setCustomAudioSource(customAudioUrl, file.name, isInScene, file);
     });
   }
 
@@ -1426,8 +1460,53 @@
     soundTimer = setInterval(triggerChord, preset.stepMs);
   }
 
+  function playDecodedBuffer(loopFlag) {
+    if (!decodedAudioBuffer || !ensureAudioGraph()) return false;
+    stopBufferSource();
+    const src = audioCtx.createBufferSource();
+    src.buffer = decodedAudioBuffer;
+    src.loop = loopFlag;
+    src.connect(audioAnalyser);
+    audioAnalyser.connect(audioCtx.destination);
+    src.connect(recAudioDest);
+    src.onended = () => {
+      if (!src.loop && mediaRecorder && mediaRecorder.state === "recording") {
+        stop4KRecording();
+      }
+    };
+    src.start(0);
+    bufferSource = src;
+    soundOn = true;
+    const btnSound = document.getElementById("btn-sound");
+    if (btnSound) btnSound.classList.add("is-on");
+    return true;
+  }
+
   function startSelectedAudio() {
     const btnSound = document.getElementById("btn-sound");
+    const isRec = !!(mediaRecorder && mediaRecorder.state === "recording") || autoRecord4K;
+
+    if (rawAudioArrayBuffer && ensureAudioGraph()) {
+      clearInterval(soundTimer); soundTimer = null;
+      if (customAudio) customAudio.pause();
+      if (decodedAudioBuffer) {
+        playDecodedBuffer(!isRec);
+        return;
+      }
+      audioCtx.decodeAudioData(rawAudioArrayBuffer.slice(0)).then((buf) => {
+        decodedAudioBuffer = buf;
+        playDecodedBuffer(!isRec);
+      }).catch(() => {
+        if (customAudio) {
+          customAudio.muted = false; customAudio.volume = 0.85; customAudio.currentTime = 0;
+          customAudio.play().then(() => { soundOn = true; if (btnSound) btnSound.classList.add("is-on"); }).catch(() => startSynthMelody());
+        } else {
+          startSynthMelody();
+        }
+      });
+      return;
+    }
+
     if (customAudio) {
       clearInterval(soundTimer);
       soundTimer = null;
@@ -1440,7 +1519,6 @@
           soundOn = true;
           if (btnSound) btnSound.classList.add("is-on");
         }).catch(() => {
-          // Fallback to built-in synth melody if browser rejects MP4 audio playback
           startSynthMelody();
         });
       }
@@ -1451,6 +1529,16 @@
 
   function toggleAmbientSound() {
     const btnSound = document.getElementById("btn-sound");
+    if (decodedAudioBuffer) {
+      if (soundOn) {
+        soundOn = false;
+        stopBufferSource();
+        if (btnSound) btnSound.classList.remove("is-on");
+      } else {
+        playDecodedBuffer(true);
+      }
+      return;
+    }
     if (customAudio) {
       if (soundOn) {
         soundOn = false;
@@ -1878,7 +1966,7 @@
           recKeepAliveOsc.start();
         }
 
-        if (customAudio) {
+        if (customAudio && !rawAudioArrayBuffer) {
           customAudio.loop = false; // play once and auto-stop when song ends
           customAudio.onended = () => stop4KRecording();
           const canCaptureMedia = window.location.protocol !== "file:" || customAudio.src.startsWith("blob:");
