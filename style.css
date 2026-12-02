@@ -690,6 +690,24 @@ body[data-theme="paper"] #portrait-frame {
 .corner.bl { bottom: 9px; left: 9px; border-width: 0 0 2px 2px; border-bottom-left-radius: 7px; }
 .corner.br { bottom: 9px; right: 9px; border-width: 0 2px 2px 0; border-bottom-right-radius: 7px; }
 
+.shayari-line {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-size: clamp(12.5px, 1.65vw, 15px);
+  color: var(--accent);
+  text-align: center;
+  max-width: 62ch;
+  padding: 2px 12px;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.7s ease, transform 0.7s ease;
+  text-shadow: 0 0 14px var(--frame-glow);
+}
+.shayari-line.is-visible {
+  opacity: 0.95;
+  transform: translateY(0);
+}
+
 .frame-signature {
   font-family: Georgia, "Times New Roman", serif;
   font-style: italic;

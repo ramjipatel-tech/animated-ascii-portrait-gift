@@ -38,6 +38,27 @@
   let grain = null;
   let startTime = performance.now();
   let debug = false;
+  const SHAYARI_LINES = [
+    "Teri muskurahat mein hi meri saari duniya basti hai...",
+    "Har lamha khoobsurat lagta hai, jab tera khayal saath hota hai...",
+    "Chaand bhi sharma jaaye, jab tu ek baar muskura de...",
+    "Lafzon mein kya bayaan karun, tu har dua ka sabse haseen hissa hai...",
+    "Teri aankhon ki chamak se roshan hai meri har subah...",
+    "Waqt tham sa jaata hai, jab teri tasveer saamne hoti hai...",
+    "Dil ki har dhadkan mein bas tera hi naam likha hai...",
+    "Khushiyon ki har wajah bas tujhse hi judi hai...",
+  ];
+  const shayariEl = document.getElementById("shayari-line");
+  function updateShayari(idx) {
+    if (!shayariEl) return;
+    shayariEl.classList.remove("is-visible");
+    setTimeout(() => {
+      shayariEl.textContent = `"${SHAYARI_LINES[idx % SHAYARI_LINES.length]}"`;
+      shayariEl.hidden = false;
+      shayariEl.classList.add("is-visible");
+    }, 260);
+  }
+
   const ANIM_MODES = [
     "Living Glow",
     "Heartbeat Close-Up",
@@ -423,6 +444,7 @@
       lastAutoModeIndex = autoIndex;
       document.body.setAttribute("data-chapter", String(animMode));
       if (scene && !scene.hidden && !calib) {
+        updateShayari(autoIndex);
         spawnBalloon();
         spawnSparkleBurst(window.innerWidth * (0.2 + Math.random() * 0.6), window.innerHeight * 0.35, 18);
         if (animMode === 5) {
@@ -1199,9 +1221,22 @@
   function setCustomAudioSource(url, label, autoStart) {
     if (customAudio) { customAudio.pause(); customAudio = null; }
     clearInterval(soundTimer); soundTimer = null;
-    customAudio = new Audio(url);
-    customAudio.loop = true;
-    customAudio.volume = 0.78;
+    const el = document.createElement("audio");
+    el.src = url;
+    el.loop = true;
+    el.volume = 0.85;
+    el.muted = false;
+    el.preload = "auto";
+    el.playsInline = true;
+    el.addEventListener("error", () => {
+      // If custom/default audio fails to decode or is missing, fall back cleanly to built-in melody
+      if (customAudio === el) {
+        customAudio = null;
+        if (audioNameEl) audioNameEl.textContent = "Using built-in melody (audio file unavailable)";
+        if (soundOn) startSynthMelody();
+      }
+    });
+    customAudio = el;
     if (audioNameEl) audioNameEl.textContent = label;
     if (audioPicker && audioPicker.parentElement) audioPicker.parentElement.classList.add("has-audio");
     if (autoStart) startSelectedAudio();
@@ -1305,11 +1340,19 @@
     if (customAudio) {
       clearInterval(soundTimer);
       soundTimer = null;
+      customAudio.muted = false;
+      customAudio.volume = 0.85;
       customAudio.currentTime = 0;
-      customAudio.play().then(() => {
-        soundOn = true;
-        if (btnSound) btnSound.classList.add("is-on");
-      }).catch(() => {});
+      const p = customAudio.play();
+      if (p && p.then) {
+        p.then(() => {
+          soundOn = true;
+          if (btnSound) btnSound.classList.add("is-on");
+        }).catch(() => {
+          // Fallback to built-in synth melody if browser rejects MP4 audio playback
+          startSynthMelody();
+        });
+      }
     } else {
       startSynthMelody();
     }
@@ -1600,10 +1643,15 @@
         recCtx.drawImage(canvas, fx + (fw - dw) / 2, fy + (fh - dh) / 2, dw, dh);
       }
 
+      if (shayariEl && shayariEl.textContent) {
+        recCtx.fillStyle = accent;
+        recCtx.font = "italic 40px Georgia, serif";
+        recCtx.fillText(shayariEl.textContent, W / 2, 1805);
+      }
       if (currentFrom) {
         recCtx.fillStyle = accent2;
         recCtx.font = "italic 44px Georgia, serif";
-        recCtx.fillText(`— ${currentFrom} ♥`, W / 2, 1840);
+        recCtx.fillText(`— ${currentFrom} ♥`, W / 2, 1870);
       }
     }
 
@@ -1652,15 +1700,18 @@
         if (!recAudioDest) recAudioDest = audioCtx.createMediaStreamDestination();
         if (customAudio) {
           customAudio.loop = false; // play once and auto-stop when song ends
-          let srcNode = connectedMediaElements.get(customAudio);
-          if (!srcNode) {
-            srcNode = audioCtx.createMediaElementSource(customAudio);
-            srcNode.connect(audioCtx.destination);
-            srcNode.connect(recAudioDest);
-            connectedMediaElements.set(customAudio, srcNode);
-          }
-          recAudioDest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
           customAudio.onended = () => stop4KRecording();
+          // Only route via Web Audio on http/https (Chrome mutes createMediaElementSource on file://)
+          if (window.location.protocol !== "file:") {
+            let srcNode = connectedMediaElements.get(customAudio);
+            if (!srcNode) {
+              srcNode = audioCtx.createMediaElementSource(customAudio);
+              srcNode.connect(audioCtx.destination);
+              srcNode.connect(recAudioDest);
+              connectedMediaElements.set(customAudio, srcNode);
+            }
+            recAudioDest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
+          }
         }
       }
     } catch (_) {
